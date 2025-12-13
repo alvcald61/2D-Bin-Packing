@@ -253,13 +253,21 @@ public class MArea extends Area {
 //
 		Graphics2D g2d = (Graphics2D) g;
 		g2d.setColor(Color.BLACK);
-		g2d.setStroke(new BasicStroke(2));
+		g2d.setStroke(new BasicStroke(5));
 		g2d.draw(newArea);
-		g2d.setColor(Color.LIGHT_GRAY);
+    Color color = getRandomColor();
+		g2d.setColor(color);
 		g2d.fill(newArea);
 	}
 
-	/**
+  private Color getRandomColor() {
+    float r = (float) Math.random();
+    float g = (float) Math.random();
+    float b = (float) Math.random();
+    return new Color(r, g, b);
+  }
+
+  /**
 	 * Equality test based on ID
 	 *
 	 * @return true if ID's are equal, false otherwise
