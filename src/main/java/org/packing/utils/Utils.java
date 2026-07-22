@@ -90,6 +90,36 @@ public class Utils {
   }
 
   /**
+   * Grows a piece by the given margin on all its sides. Used to enforce a minimum separation
+   * between pieces: if every piece is grown by half the desired gap, the packing algorithm can keep
+   * placing pieces flush against each other and the real pieces will still end up a full gap apart.
+   *
+   * @param piece  piece to grow.
+   * @param margin distance to add on every side. Values &lt;= 0 return a plain copy.
+   * @return a new MArea, grown by margin, keeping the ID of the original.
+   */
+  public static MArea inflate(MArea piece, double margin) {
+    if (margin <= 0) {
+      return new MArea(piece, piece.getID());
+    }
+    if (piece.isRectangular()) {
+      // Shortcut for the common case. Also the exact one: the boolean union below leaves a float
+      // error of a few ulps, and the integer bounding box used by the packing rounds it outward,
+      // which costs up to a couple of units of usable bin per piece.
+      Rectangle2D.Double bb = piece.getBoundingBox2D();
+      return new MArea(new Rectangle2D.Double(bb.getX() - margin, bb.getY() - margin,
+          bb.getWidth() + 2 * margin, bb.getHeight() + 2 * margin), piece.getID());
+    }
+    // A stroke of width 2*margin is centered on the contour, so it sticks out exactly margin.
+    // MITER joins keep the corners square, so a rectangle stays a rectangle.
+    Stroke stroke =
+        new BasicStroke((float) (2 * margin), BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10f);
+    Area grown = new Area(piece);
+    grown.add(new Area(stroke.createStrokedShape(piece)));
+    return new MArea(new Path2D.Double(grown), piece.getID());
+  }
+
+  /**
    * Draws a list of pieces taking into account the bin dimension and the
    * desired viewport dimension
    *
@@ -103,6 +133,18 @@ public class Utils {
    */
   public static void drawMAreasToFile(ArrayList<MArea> pieces, Dimension viewPortDimension,
       Dimension binDimension, String name) throws IOException {
+    drawMAreasToFile(pieces, viewPortDimension, binDimension, name, 0);
+  }
+
+  /**
+   * Same as {@link #drawMAreasToFile(ArrayList, Dimension, Dimension, String)}, but also marks the
+   * border separation with a dashed line. The separation between pieces needs no marking: it is the
+   * empty space left between them.
+   *
+   * @param borderSeparation free space kept between the bin border and any piece.
+   */
+  public static void drawMAreasToFile(ArrayList<MArea> pieces, Dimension viewPortDimension,
+      Dimension binDimension, String name, double borderSeparation) throws IOException {
     BufferedImage img = new BufferedImage(viewPortDimension.width, viewPortDimension.height,
         BufferedImage.TYPE_INT_RGB);
     Graphics2D g2d = img.createGraphics();
@@ -117,6 +159,7 @@ public class Utils {
       pieces.get(i).drawInViewPort(binDimension, viewPortDimension, g2d);
     }
     drwaBinBorder(g2d, binDimension, viewPortDimension);
+    drawBorderSeparation(g2d, binDimension, viewPortDimension, borderSeparation);
     File outputfile = new File(name + ".png");
     img = flipAroundX(img);
     ImageIO.write(img, "png", outputfile);
@@ -134,6 +177,29 @@ public class Utils {
     a.transform(transform);
     g2d.setColor(Color.BLUE);
     g2d.setStroke(new BasicStroke(2));
+    g2d.draw(a);
+  }
+
+  /**
+   * Draws the limit that the pieces must respect against the bin border, as a dashed rectangle.
+   */
+  private static void drawBorderSeparation(Graphics2D g2d, Dimension binDimension,
+      Dimension viewPortDimension, double borderSeparation) {
+    double width = binDimension.getWidth() - 2 * borderSeparation;
+    double height = binDimension.getHeight() - 2 * borderSeparation;
+    if (borderSeparation <= 0 || width <= 0 || height <= 0) {
+      return;
+    }
+    double xFactor = viewPortDimension.getWidth() / binDimension.getWidth();
+    double yFactor = viewPortDimension.getHeight() / binDimension.getHeight();
+    AffineTransform transform = new AffineTransform();
+    transform.scale(xFactor, yFactor);
+    transform.translate(10, 10);
+    Area a = new Area(new Rectangle2D.Double(borderSeparation, borderSeparation, width, height));
+    a.transform(transform);
+    g2d.setColor(Color.RED);
+    g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
+        new float[] {12f, 8f}, 0f));
     g2d.draw(a);
   }
 

@@ -10,6 +10,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Map;
 
 /**
  * Class used to describe a Bin object.
@@ -100,6 +101,32 @@ public class Bin {
 			occ += placedPieces[i].getArea();
 		}
 		return dimension.getWidth() * dimension.getHeight() - occ;
+	}
+
+	/**
+	 * Replaces the grown pieces used during the packing by the real ones, moved into the real bin.
+	 * Called from {@link org.packing.core.BinPacking} once this bin is complete: from here on the
+	 * bin reports its real dimensions and the pieces their real size, with the separations showing
+	 * up as free space.
+	 *
+	 * @param originals     real pieces, by ID.
+	 * @param margin        distance each piece was grown by.
+	 * @param offset        distance the bin was shrunk by, on each side.
+	 * @param realDimension dimensions of the bin before being shrunk.
+	 */
+	void shrinkToRealPieces(Map<Integer, MArea> originals, double margin, int offset, Dimension realDimension) {
+		if (margin == 0 && offset == 0) {
+			return;
+		}
+		for (int i = 0; i < placedPieces.length; i++) {
+			MArea placed = placedPieces[i];
+			MArea real = new MArea(originals.get(placed.getID()), placed.getID());
+			real.rotate(placed.getRotation());
+			Rectangle2D.Double placedBB = placed.getBoundingBox2D();
+			real.placeInPosition(placedBB.getX() + margin + offset, placedBB.getY() + margin + offset);
+			placedPieces[i] = real;
+		}
+		this.dimension = new Dimension(realDimension.width, realDimension.height);
 	}
 
 	/**
